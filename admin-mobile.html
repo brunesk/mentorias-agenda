@@ -214,6 +214,9 @@
   </div>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<script src="admin-login.js"></script>
 <script>
   const DB = 'https://mentorias-bruno-default-rtdb.firebaseio.com';
   const URL_BASE = 'https://mentoria.obrunoferracini.com.br';
@@ -387,7 +390,7 @@
   async function carregarSlots() {
     try {
       const res = await fetch(`${DB}/slots.json`);
-      todosSlots = (await res.json()) || {};
+      todosSlots = await juntarClientes((await res.json()) || {});
       if (secaoAtual === 'horarios') renderConteudo();
     } catch(e) {}
   }
@@ -443,8 +446,9 @@
     try {
       await fetch(`${DB}/slots/${slotParaAgendar.id}.json`, {
         method: 'PATCH', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ disponivel: false, clienteNome: nome, clienteTel: tel, agendadoEm: Date.now() })
+        body: JSON.stringify({ disponivel: false, agendadoEm: Date.now() })
       });
+      await salvarCliente(slotParaAgendar.id, nome, tel);
       fecharModal();
       await carregarSlots();
     } catch(e) {

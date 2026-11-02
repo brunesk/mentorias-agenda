@@ -60,9 +60,16 @@ module.exports = async (req, res) => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       disponivel: false, pendente: true,
-      clienteNome: nome, clienteTel: tel,
       holdExpira, agendadoEm: null, mpPaymentId: null,
     }),
+  })
+  // Nome e WhatsApp ficam em clientes/ -- leitura so do admin, slots/ e publico.
+  // A regra so deixa criar (nao sobrescrever), entao limpa sobra antiga antes.
+  await fetch(`${DB}/clientes/${slotId}.json`, { method: 'DELETE' })
+  await fetch(`${DB}/clientes/${slotId}.json`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ clienteNome: nome, clienteTel: tel }),
   })
 
   try {
@@ -97,8 +104,9 @@ module.exports = async (req, res) => {
     await fetch(`${DB}/slots/${slotId}.json`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ disponivel: true, pendente: false, clienteNome: null, clienteTel: null, holdExpira: null }),
+      body: JSON.stringify({ disponivel: true, pendente: false, holdExpira: null }),
     })
+    await fetch(`${DB}/clientes/${slotId}.json`, { method: 'DELETE' })
     console.error('reservar:', e)
     return res.status(502).json({ error: 'Não foi possível gerar o pagamento. Tente novamente.' })
   }

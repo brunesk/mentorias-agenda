@@ -43,12 +43,19 @@ module.exports = async (req, res) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         disponivel: false, pendente: false,
-        clienteNome: slot.clienteNome || pay.payer?.first_name || 'Cliente',
-        clienteTel: slot.clienteTel || '',
         agendadoEm: Date.now(),
         mpPaymentId: String(pay.id),
       }),
     })
+    // clientes/ nao e legivel sem login; o nome ja foi gravado pelo reservar.
+    // So completa com o nome do pagador se nao houver nada ali (regra: so cria).
+    if (pay.payer?.first_name) {
+      await fetch(`${DB}/clientes/${slotId}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clienteNome: pay.payer.first_name, clienteTel: '' }),
+      })
+    }
     console.log('mentoria confirmada:', slotId, '←', pay.id)
     return res.status(200).json({ ok: true, confirmed: slotId })
   }
@@ -60,8 +67,9 @@ module.exports = async (req, res) => {
       await fetch(`${DB}/slots/${slotId}.json`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ disponivel: true, pendente: false, clienteNome: null, clienteTel: null, holdExpira: null, mpPaymentId: null }),
+        body: JSON.stringify({ disponivel: true, pendente: false, holdExpira: null, mpPaymentId: null }),
       })
+      await fetch(`${DB}/clientes/${slotId}.json`, { method: 'DELETE' })
     }
     return res.status(200).json({ ok: true, released: slotId })
   }

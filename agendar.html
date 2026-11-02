@@ -685,10 +685,16 @@
     $('form-card').classList.remove('visible');
     const [a,m,d] = slot.data.split('-');
     $('detalhe-sucesso').innerHTML =
-      `<span class="k">Nome</span> <strong>${esc(slot.clienteNome || '')}</strong><br>` +
+      `<span class="k">Nome</span> <strong>${esc(lerNomeReserva())}</strong><br>` +
       `<span class="k">Data</span> <strong>${diaSemanaFull(slot.data)}, ${d}/${m}/${a}</strong><br>` +
       `<span class="k">Horário</span> <strong>${esc(slot.hora)}</strong>`;
     mostrarTela($('sucesso'));
+  }
+
+  // Nome e WhatsApp ficam em clientes/ (fechado ao público); o nome da tela de
+  // sucesso vem do que a própria pessoa digitou antes de ir pro pagamento.
+  function lerNomeReserva() {
+    try { return localStorage.getItem('mentoria_nome') || ''; } catch(e) { return ''; }
   }
 
   function animarBarra() {
@@ -719,7 +725,8 @@
     for (const [id, s] of Object.entries(todosSlots)) {
       if (s && s.pendente && s.holdExpira && s.holdExpira < agora) {
         fetch(`${DB}/slots/${id}.json`, { method:'PATCH', headers:{'Content-Type':'application/json'},
-          body: JSON.stringify({ disponivel:true, pendente:false, clienteNome:null, clienteTel:null, holdExpira:null }) });
+          body: JSON.stringify({ disponivel:true, pendente:false, holdExpira:null }) });
+        fetch(`${DB}/clientes/${id}.json`, { method:'DELETE' });
         s.disponivel = true; s.pendente = false;
       }
     }
@@ -893,6 +900,7 @@
       });
       const data = await r.json();
       if (!r.ok || !data.url) throw new Error(data.error || 'Não foi possível gerar o pagamento.');
+      try { localStorage.setItem('mentoria_nome', nome); } catch(e) {}
       window.location.href = data.url;
     } catch(e) {
       metodos.classList.remove('busy');
