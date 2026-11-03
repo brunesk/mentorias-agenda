@@ -42,7 +42,7 @@ module.exports = async (req, res) => {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        disponivel: false, pendente: false,
+        disponivel: false, pendente: false, holdExpira: null,
         agendadoEm: Date.now(),
         mpPaymentId: String(pay.id),
       }),

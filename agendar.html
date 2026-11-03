@@ -722,15 +722,26 @@
 
     // Autocura: hold de pagamento vencido volta a ficar disponível.
     const agora = Date.now();
-    for (const [id, s] of Object.entries(todosSlots)) {
-      if (s && s.pendente && s.holdExpira && s.holdExpira < agora) {
-        fetch(`${DB}/slots/${id}.json`, { method:'PATCH', headers:{'Content-Type':'application/json'},
-          body: JSON.stringify({ disponivel:true, pendente:false, holdExpira:null }) });
-        fetch(`${DB}/clientes/${id}.json`, { method:'DELETE' });
-        s.disponivel = true; s.pendente = false;
-      }
-    }
+    const vencidos = Object.entries(todosSlots).filter(([, s]) => holdVencido(s, agora));
+    await Promise.all(vencidos.map(([id, s]) => liberarHoldVencido(id, s, agora)));
     renderSlots(todosSlots);
+  }
+
+  function holdVencido(s, agora) {
+    return s && s.pendente && s.holdExpira && s.holdExpira < agora && !s.mpPaymentId;
+  }
+
+  // Relê o horário logo antes de liberar: o pagamento pode ter sido aprovado
+  // depois da leitura da lista, e aí o horário já é de quem pagou.
+  async function liberarHoldVencido(id, s, agora) {
+    try {
+      const atual = await (await fetch(`${DB}/slots/${id}.json`)).json();
+      if (!holdVencido(atual, agora)) { if (atual) Object.assign(s, atual); return; }
+      await fetch(`${DB}/slots/${id}.json`, { method:'PATCH', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ disponivel:true, pendente:false, holdExpira:null }) });
+      await fetch(`${DB}/clientes/${id}.json`, { method:'DELETE' });
+      s.disponivel = true; s.pendente = false;
+    } catch(e) {}
   }
 
   // Mostra o mês atual e o seguinte. Dia com vaga = laranja e clicável;
