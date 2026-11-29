@@ -731,14 +731,32 @@
     return s && s.pendente && s.holdExpira && s.holdExpira < agora && !s.mpPaymentId;
   }
 
-  // Relê o horário logo antes de liberar: o pagamento pode ter sido aprovado
-  // depois da leitura da lista, e aí o horário já é de quem pagou.
+  // Libera um hold vencido com escrita condicional (ETag): só grava se o
+  // horário não mudou desde a leitura. Se o pagamento for aprovado nesse
+  // meio-tempo, o banco recusa (412) e o horário continua de quem pagou.
+  // (Antes era leitura + PATCH separados, e um Pix aprovado logo depois dos
+  // 15 min foi sobrescrito — caso Emerson, 10/12, pago 09/11 23:16.)
   async function liberarHoldVencido(id, s, agora) {
     try {
-      const atual = await (await fetch(`${DB}/slots/${id}.json`)).json();
-      if (!holdVencido(atual, agora)) { if (atual) Object.assign(s, atual); return; }
-      await fetch(`${DB}/slots/${id}.json`, { method:'PATCH', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ disponivel:true, pendente:false, holdExpira:null }) });
+      const r = await fetch(`${DB}/slots/${id}.json`, { headers:{ 'X-Firebase-ETag':'true' } });
+      const etag = r.headers.get('ETag');
+      const atual = await r.json();
+      if (!etag || !holdVencido(atual, agora)) { if (atual) Object.assign(s, atual); return; }
+      const novo = { ...atual, disponivel:true, pendente:false };
+      delete novo.holdExpira;
+      const w = await fetch(`${DB}/slots/${id}.json`, { method:'PUT',
+        headers:{ 'Content-Type':'application/json', 'if-match': etag },
+        body: JSON.stringify(novo) });
+      if (w.status === 412) return; // mudou no meio (ex.: pagamento aprovado) — não mexe
+      if (!w.ok) {
+        // Banco recusou por outro motivo (ex.: regra de permissão): volta ao
+        // jeito antigo, relendo o horário e liberando com PATCH.
+        const de_novo = await (await fetch(`${DB}/slots/${id}.json`)).json();
+        if (!holdVencido(de_novo, agora)) { if (de_novo) Object.assign(s, de_novo); return; }
+        const p = await fetch(`${DB}/slots/${id}.json`, { method:'PATCH', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ disponivel:true, pendente:false, holdExpira:null }) });
+        if (!p.ok) return;
+      }
       await fetch(`${DB}/clientes/${id}.json`, { method:'DELETE' });
       s.disponivel = true; s.pendente = false;
     } catch(e) {}
