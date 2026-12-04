@@ -187,7 +187,7 @@
   .badge-amanha { background:var(--orange-dim); color:var(--orange-soft); border:1px solid var(--orange-line); }
 
   /* ── CALENDÁRIO ────────────────────────────────────── */
-  /* Mês atual + seguinte. Dias lotados aparecem em verde escuro e não clicam,
+  /* Mês atual + seguinte. Dias lotados aparecem em vermelho e não clicam; livres em verde,
      pra quem chega enxergar a agenda enchendo e só as datas que sobraram. */
   .cal-wrap { display:flex; flex-direction:column; gap:var(--s5); margin-bottom:var(--s5); }
   .cal {
@@ -197,9 +197,9 @@
   .cal-head { display:flex; align-items:baseline; justify-content:space-between; gap:var(--s3); margin-bottom:var(--s2); }
   .cal-mes { font-size:16px; font-weight:800; letter-spacing:-.015em; text-transform:capitalize; white-space:nowrap; }
   .cal-ocup { font-size:12.5px; color:var(--muted-strong); text-align:right; }
-  .cal-ocup strong { color:var(--green); font-weight:700; }
+  .cal-ocup strong { color:var(--red); font-weight:700; }
   .cal-barra { height:4px; background:var(--line); border-radius:99px; overflow:hidden; margin-bottom:var(--s4); }
-  .cal-barra > i { display:block; height:100%; background:linear-gradient(90deg, #1d7a44, var(--green)); border-radius:99px; }
+  .cal-barra > i { display:block; height:100%; background:linear-gradient(90deg, #a8322c, var(--red)); border-radius:99px; }
   .cal-grid { display:grid; grid-template-columns:repeat(7, 1fr); gap:5px; }
   .cal-sem { text-align:center; font-size:11px; font-weight:700; color:var(--muted); padding-bottom:var(--s1); }
   .dia {
@@ -211,21 +211,21 @@
   .dia.off { opacity:.45; }
   .dia.hoje { box-shadow:inset 0 -2px 0 var(--muted); }
   .dia.cheio {
-    background:#0e2a1a; border-color:#17462b; color:#4a9a68;
-    cursor:not-allowed; text-decoration:line-through; text-decoration-color:rgba(74,154,104,.5);
+    background:#2e1212; border-color:#5c2220; color:#ff7b74;
+    cursor:not-allowed; text-decoration:line-through; text-decoration-color:rgba(255,123,116,.5);
   }
   .dia.livre {
-    background:var(--orange-dim); border-color:var(--orange-line); color:var(--text);
+    background:rgba(34,197,94,.20); border-color:rgba(34,197,94,.65); color:#bff5d2;
     font-weight:800; cursor:pointer;
     transition:background .18s var(--ease), border-color .18s var(--ease), transform .18s var(--ease);
   }
-  .dia.livre:hover { border-color:var(--orange); }
+  .dia.livre:hover { border-color:var(--green); }
   .dia.livre:active { transform:scale(.94); }
   .dia.livre[aria-pressed="true"] {
     background:var(--orange); border-color:var(--orange); color:var(--on-orange);
     box-shadow:0 6px 20px rgba(255,102,0,.3);
   }
-  .dia-pt { width:5px; height:5px; border-radius:50%; background:var(--orange); }
+  .dia-pt { width:5px; height:5px; border-radius:50%; background:var(--green); }
   .dia.livre[aria-pressed="true"] .dia-pt { background:var(--on-orange); }
 
   .cal-legenda {
@@ -234,8 +234,8 @@
   }
   .cal-legenda span { display:inline-flex; align-items:center; gap:6px; }
   .cal-legenda i { width:12px; height:12px; border-radius:4px; display:inline-block; }
-  .lg-livre { background:var(--orange-dim); border:1px solid var(--orange); }
-  .lg-cheio { background:#0e2a1a; border:1px solid #17462b; }
+  .lg-livre { background:var(--green-dim); border:1px solid var(--green); }
+  .lg-cheio { background:#2e1212; border:1px solid #ff5a52; }
 
   .urgencia {
     display:flex; align-items:center; gap:var(--s3);
@@ -256,21 +256,21 @@
   .hora {
     display:flex; flex-direction:column; align-items:center; gap:2px;
     min-height:58px; justify-content:center;
-    font-family:inherit; font-size:16px; font-weight:800; color:var(--orange-soft);
-    background:var(--surface); border:1px solid var(--line-strong);
+    font-family:inherit; font-size:16px; font-weight:800; color:var(--green);
+    background:rgba(34,197,94,.14); border:1px solid rgba(34,197,94,.55);
     border-radius:var(--r-md); cursor:pointer;
     transition:border-color .18s var(--ease), background .18s var(--ease), transform .18s var(--ease);
   }
-  .hora:hover { border-color:var(--orange); background:var(--orange-dim); }
+  .hora:hover { border-color:var(--green); background:rgba(34,197,94,.18); }
   .hora:active { transform:scale(.97); }
-  .hora small { font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .hora small { font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--green); }
   .hora[aria-pressed="true"] { background:var(--orange); border-color:var(--orange); color:var(--on-orange); }
   .hora[aria-pressed="true"] small { color:var(--on-orange); }
   .hora:disabled {
-    background:#0e2a1a; border-color:#17462b; color:#4a9a68; cursor:not-allowed;
-    text-decoration:line-through; text-decoration-color:rgba(74,154,104,.5);
+    background:#2e1212; border-color:#5c2220; color:#ff7b74; cursor:not-allowed;
+    text-decoration:line-through; text-decoration-color:rgba(255,123,116,.5);
   }
-  .hora:disabled small { color:#4a9a68; text-decoration:none; }
+  .hora:disabled small { color:#ff7b74; text-decoration:none; }
 
   /* Esqueleto de carregamento — mesma altura das linhas reais, sem pulo de layout */
   .sk { display:flex; flex-direction:column; gap:var(--s2); }
