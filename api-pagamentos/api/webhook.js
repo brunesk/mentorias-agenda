@@ -9,6 +9,7 @@
 // do Mercado Pago antes de mudar qualquer coisa no Firebase.
 
 const DB = 'https://mentorias-bruno-default-rtdb.firebaseio.com'
+const { avisarConfirmacao } = require('../lib/avisos')
 
 module.exports = async (req, res) => {
   const q = req.query || {}
@@ -57,6 +58,11 @@ module.exports = async (req, res) => {
       })
     }
     console.log('mentoria confirmada:', slotId, '←', pay.id)
+
+    // E-mail + WhatsApp de "agendamento confirmado" -- uma vez so por pagamento,
+    // mesmo que o Mercado Pago mande a notificacao mais de uma vez.
+    const aviso = await avisarConfirmacao({ slotId, slot, pay }).catch(e => ({ erro: e.message }))
+    console.log('aviso de confirmação:', slotId, JSON.stringify(aviso))
     return res.status(200).json({ ok: true, confirmed: slotId })
   }
 

@@ -1,4 +1,4 @@
-// POST /api/reservar { slotId, nome, tel } -> { url }
+// POST /api/reservar { slotId, nome, tel, email } -> { url }
 //
 // Trava o horario (disponivel:false, pendente:true) por HOLD_MINUTES e cria a
 // preferencia de pagamento no Mercado Pago. O horario so vira reserva de
@@ -25,9 +25,13 @@ module.exports = async (req, res) => {
   const slotId = String(req.body?.slotId || '').trim()
   const nome   = String(req.body?.nome ?? '').trim()
   const tel    = String(req.body?.tel ?? '').trim()
+  const email  = String(req.body?.email ?? '').trim().toLowerCase()
   const metodo = req.body?.metodo === 'card' ? 'card' : 'pix'
   if (!slotId || !nome || !tel) {
     return res.status(400).json({ error: 'Preencha nome, WhatsApp e escolha um horário.' })
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Confira o seu e-mail.' })
   }
 
   // Confere se o horario ainda esta livre (nao confia no que o navegador mandou)
@@ -69,7 +73,7 @@ module.exports = async (req, res) => {
   await fetch(`${DB}/clientes/${slotId}.json`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ clienteNome: nome, clienteTel: tel }),
+    body: JSON.stringify({ clienteNome: nome, clienteTel: tel, ...(email ? { clienteEmail: email } : {}) }),
   })
 
   try {
@@ -83,6 +87,9 @@ module.exports = async (req, res) => {
         items: [{ id: 'mentoria', title: 'Mentoria — Acelera Shopee', quantity: 1, unit_price: preco, currency_id: 'BRL' }],
         payer: { name: nome },
         external_reference: slotId,
+        // Contato para o aviso de confirmacao (webhook). Fica no Mercado Pago,
+        // so legivel com o token -- nunca em slots/, que e publico.
+        metadata: { slot_id: slotId, nome, tel, email },
         back_urls: {
           success: `${SITE_URL}/agendar.html?aguardando=1&slot=${slotId}`,
           pending: `${SITE_URL}/agendar.html?aguardando=1&slot=${slotId}`,

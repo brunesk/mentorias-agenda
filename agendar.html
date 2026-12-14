@@ -521,6 +521,10 @@
         <label for="tel">WhatsApp com DDD</label>
         <input type="tel" id="tel" name="tel" autocomplete="tel" inputmode="tel" placeholder="Ex: (11) 99999-9999">
       </div>
+      <div class="field">
+        <label for="email">Seu e-mail</label>
+        <input type="email" id="email" name="email" autocomplete="email" inputmode="email" placeholder="Ex: joao@gmail.com">
+      </div>
 
       <div class="step" style="margin-top:var(--s6)">
         <span class="step-n" aria-hidden="true">3</span>
@@ -554,7 +558,7 @@
       </svg>
       <h2>Mentoria agendada!</h2>
       <div class="detalhe" id="detalhe-sucesso"></div>
-      <p>O Bruno vai entrar em contato pelo WhatsApp. Fique de olho!</p>
+      <p>A confirmação com a data e o horário vai para o seu e-mail. O Bruno vai entrar em contato pelo WhatsApp. Fique de olho!</p>
     </div>
   </div>
 
@@ -904,16 +908,18 @@
   }
   function limparErro() {
     $('form-erro').hidden = true;
-    ['nome','tel'].forEach(id => $(id).removeAttribute('aria-invalid'));
+    ['nome','tel','email'].forEach(id => $(id).removeAttribute('aria-invalid'));
   }
 
   async function confirmar(metodo) {
     limparErro();
     const nome = $('nome').value.trim();
     const tel  = $('tel').value.trim();
+    const email = $('email').value.trim();
 
     if (nome.length < 2)                   return mostrarErro('Escreva seu nome completo para continuar.', 'nome');
     if (tel.replace(/\D/g,'').length < 10) return mostrarErro('Escreva seu WhatsApp com DDD, por exemplo (11) 99999-9999.', 'tel');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return mostrarErro('Escreva seu e-mail para receber a confirmação, por exemplo joao@gmail.com.', 'email');
     if (!slotSelecionado)                  return mostrarErro('Escolha um horário antes de pagar.');
 
     const metodos = $('metodos');
@@ -925,7 +931,7 @@
     try {
       const r = await fetch(`${API_URL}/api/reservar`, {
         method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ slotId: slotSelecionado.id, nome, tel, metodo })
+        body: JSON.stringify({ slotId: slotSelecionado.id, nome, tel, email, metodo })
       });
       const data = await r.json();
       if (!r.ok || !data.url) throw new Error(data.error || 'Não foi possível gerar o pagamento.');
