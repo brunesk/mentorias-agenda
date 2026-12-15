@@ -13,10 +13,14 @@
 //     Z-API:          ZAPI_INSTANCE  ZAPI_TOKEN  ZAPI_CLIENT_TOKEN
 //     API oficial:    WHATSAPP_TOKEN  WHATSAPP_PHONE_ID  [WHATSAPP_TEMPLATE] [WHATSAPP_LANG]
 // Sem a configuracao de um canal, ele so e pulado (a reserva segue normal).
+// Hoje (15/12/2026) o WhatsApp automatico esta DESLIGADO por escolha do Bruno (sem
+// custo): o e-mail e a tela de sucesso tem o botao "Confirmar no WhatsApp".
 
 const DB = 'https://mentorias-bruno-default-rtdb.firebaseio.com'
 const REMETENTE = process.env.EMAIL_FROM || 'Bruno Ferracini · Acelera Shopee <mentoria@meuacelera.com.br>'
 const INSTAGRAM = 'obrunoferracini'
+// WhatsApp do Bruno (o mesmo do site da bio) para o botao "Confirmar no WhatsApp" do e-mail
+const WHATS_BRUNO = (process.env.WHATSAPP_BRUNO || '5513996273325').replace(/\D/g, '')
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado']
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
@@ -46,6 +50,14 @@ function textoWhatsApp({ nome, dia, hora }) {
     `O pagamento foi aprovado. Antes do horário o Bruno chama você por aqui para combinar a chamada. Até lá!`
 }
 
+// Link que abre o WhatsApp do cliente com uma mensagem pronta para o Bruno (gratis,
+// sem API: quem envia e o proprio cliente).
+function linkConfirmarWhats({ nome, dia, hora }) {
+  const quem = String(nome || '').trim()
+  const texto = `Oi, Bruno! ${quem ? 'Aqui é ' + quem + '. ' : ''}Acabei de agendar e pagar a mentoria para ${dia}, às ${hora}. Pode confirmar?`
+  return `https://wa.me/${WHATS_BRUNO}?text=${encodeURIComponent(texto)}`
+}
+
 function emailHtml({ nome, dia, hora }) {
   const oi = primeiroNome(nome) ? `Oi, ${esc(primeiroNome(nome))}!` : 'Oi!'
   return `<!doctype html>
@@ -67,7 +79,10 @@ function emailHtml({ nome, dia, hora }) {
           <b style="color:#17120E;font-size:18px">${esc(hora)}</b> <span style="font-size:13px">(horário de Brasília)</span>
         </td></tr>
       </table>
-      <p style="margin:22px 0 26px;font:15px/1.55 Arial,sans-serif;color:#4A4037">Antes do horário, o Bruno chama você no WhatsApp para combinar a chamada. Guarde este e-mail.</p>
+      <p style="margin:22px 0 14px;font:15px/1.55 Arial,sans-serif;color:#4A4037">Toque no botão abaixo para avisar o Bruno no WhatsApp. Por lá vocês combinam a chamada. Guarde este e-mail.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 26px"><tr>
+        <td style="background:#22C55E;border-radius:12px"><a href="${esc(linkConfirmarWhats({ nome, dia, hora }))}" style="display:inline-block;padding:15px 28px;font:700 16px Arial,sans-serif;color:#04210f;text-decoration:none">Confirmar no WhatsApp →</a></td>
+      </tr></table>
     </td></tr>
     <tr><td style="padding:8px 28px 28px;font:14px/1.55 Arial,sans-serif;color:#7A6F62">
       Dúvidas? Fale com a gente no Instagram <a href="https://instagram.com/${INSTAGRAM}" style="color:#EE4D2D;font-weight:700;text-decoration:none">@${INSTAGRAM}</a>.
@@ -85,7 +100,8 @@ async function enviarEmail({ email, nome, dia, hora }) {
     to: [email],
     subject: `Mentoria confirmada: ${dia} às ${hora}`,
     html: emailHtml({ nome, dia, hora }),
-    text: textoWhatsApp({ nome, dia, hora }).replace(/\*/g, ''),
+    text: `Agendamento confirmado: ${dia}, às ${hora} (horário de Brasília).\n\n` +
+      `Avise o Bruno no WhatsApp: ${linkConfirmarWhats({ nome, dia, hora })}`,
   }
   if (process.env.EMAIL_REPLY_TO) body.reply_to = process.env.EMAIL_REPLY_TO
   const r = await fetch('https://api.resend.com/emails', {
@@ -171,4 +187,4 @@ async function avisarConfirmacao({ slotId, slot, pay }) {
   return { email, whatsapp }
 }
 
-module.exports = { avisarConfirmacao, dataBR, telBR, textoWhatsApp }
+module.exports = { avisarConfirmacao, dataBR, telBR, textoWhatsApp, linkConfirmarWhats }
