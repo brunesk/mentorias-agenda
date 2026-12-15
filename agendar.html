@@ -907,7 +907,7 @@
       `<p class="horas-titulo">${diaSemanaFull(iso)}, ${d}/${m}${getBadge(iso)} <span>· escolha o horário</span></p>
        <div class="horas">${slots.map(s => s.livre
          ? `<button type="button" class="hora" id="slot-${s.id}" aria-pressed="false"
-              onclick="selecionarSlot('${s.id}','${s.data}','${esc(s.hora)}')">${esc(s.hora)}<small>${s.meu ? 'Sua reserva' : 'Livre'}</small></button>`
+              onclick="selecionarSlot('${s.id}','${s.data}','${esc(s.hora)}')">${esc(s.hora)}<small>Livre</small></button>`
          : `<button type="button" class="hora" disabled aria-label="${esc(s.hora)}, reservado">${esc(s.hora)}<small>Reservado</small></button>`
        ).join('')}</div>`;
 
