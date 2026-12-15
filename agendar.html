@@ -753,6 +753,18 @@
     renderSlots(todosSlots);
   }
 
+  // Reserva que ESTE navegador comecou e ainda nao pagou (dentro dos 15 min):
+  // a propria pessoa pode voltar e continuar. O servidor confere o token.
+  const HOLD_KEY = 'mentoria_hold';
+  function lerMeuHold() {
+    try { return JSON.parse(localStorage.getItem(HOLD_KEY) || 'null'); } catch(e) { return null; }
+  }
+  function ehMeuHold(id, s) {
+    const h = lerMeuHold();
+    return !!(h && h.slotId === id && s && s.pendente === true && !s.mpPaymentId &&
+      s.holdExpira === h.holdExpira && s.holdExpira > Date.now());
+  }
+
   function holdVencido(s, agora) {
     return s && s.pendente && s.holdExpira && s.holdExpira < agora && !s.mpPaymentId;
   }
@@ -769,7 +781,7 @@
       const atual = await r.json();
       if (!etag || !holdVencido(atual, agora)) { if (atual) Object.assign(s, atual); return; }
       const novo = { ...atual, disponivel:true, pendente:false };
-      delete novo.holdExpira;
+      delete novo.holdExpira; delete novo.holdHash;
       const w = await fetch(`${DB}/slots/${id}.json`, { method:'PUT',
         headers:{ 'Content-Type':'application/json', 'if-match': etag },
         body: JSON.stringify(novo) });
@@ -780,7 +792,7 @@
         const de_novo = await (await fetch(`${DB}/slots/${id}.json`)).json();
         if (!holdVencido(de_novo, agora)) { if (de_novo) Object.assign(s, de_novo); return; }
         const p = await fetch(`${DB}/slots/${id}.json`, { method:'PATCH', headers:{'Content-Type':'application/json'},
-          body: JSON.stringify({ disponivel:true, pendente:false, holdExpira:null }) });
+          body: JSON.stringify({ disponivel:true, pendente:false, holdExpira:null, holdHash:null }) });
         if (!p.ok) return;
       }
       await fetch(`${DB}/clientes/${id}.json`, { method:'DELETE' });
@@ -808,7 +820,8 @@
     Object.entries(todosSlots)
       .filter(([_,s]) => s && typeof s.data === 'string' && typeof s.hora === 'string')
       .filter(([_,s]) => s.data >= inicioIso && s.data <= fimIso)
-      .forEach(([id,s]) => (porDia[s.data] = porDia[s.data] || []).push({id, data:s.data, hora:s.hora, livre: s.disponivel === true}));
+      .forEach(([id,s]) => { const meu = ehMeuHold(id, s);
+        (porDia[s.data] = porDia[s.data] || []).push({id, data:s.data, hora:s.hora, livre: s.disponivel === true || meu, meu}); });
     Object.values(porDia).forEach(l => l.sort((a,b) => a.hora.localeCompare(b.hora)));
 
     // Horário livre em dia que já passou não conta como vaga
@@ -894,7 +907,7 @@
       `<p class="horas-titulo">${diaSemanaFull(iso)}, ${d}/${m}${getBadge(iso)} <span>· escolha o horário</span></p>
        <div class="horas">${slots.map(s => s.livre
          ? `<button type="button" class="hora" id="slot-${s.id}" aria-pressed="false"
-              onclick="selecionarSlot('${s.id}','${s.data}','${esc(s.hora)}')">${esc(s.hora)}<small>Livre</small></button>`
+              onclick="selecionarSlot('${s.id}','${s.data}','${esc(s.hora)}')">${esc(s.hora)}<small>${s.meu ? 'Sua reserva' : 'Livre'}</small></button>`
          : `<button type="button" class="hora" disabled aria-label="${esc(s.hora)}, reservado">${esc(s.hora)}<small>Reservado</small></button>`
        ).join('')}</div>`;
 
@@ -962,11 +975,15 @@
     try {
       const r = await fetch(`${API_URL}/api/reservar`, {
         method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ slotId: slotSelecionado.id, nome, tel, email, metodo })
+        body: JSON.stringify({ slotId: slotSelecionado.id, nome, tel, email, metodo,
+          holdToken: (lerMeuHold() || {}).slotId === slotSelecionado.id ? lerMeuHold().holdToken : undefined })
       });
       const data = await r.json();
       if (!r.ok || !data.url) throw new Error(data.error || 'Não foi possível gerar o pagamento.');
       try { localStorage.setItem('mentoria_nome', nome); } catch(e) {}
+      if (data.holdToken) {
+        try { localStorage.setItem(HOLD_KEY, JSON.stringify({ slotId: slotSelecionado.id, holdToken: data.holdToken, holdExpira: data.holdExpira })); } catch(e) {}
+      }
       if (aba && !aba.closed) {
         aba.location.href = data.url;
         esperarPagamentoAqui(slotSelecionado.id, data.url);

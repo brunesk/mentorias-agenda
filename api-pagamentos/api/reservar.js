@@ -1,4 +1,4 @@
-// POST /api/reservar { slotId, nome, tel, email } -> { url }
+// POST /api/reservar { slotId, nome, tel, email, holdToken? } -> { url, holdToken, holdExpira }
 //
 // Trava o horario (disponivel:false, pendente:true) por HOLD_MINUTES e cria a
 // preferencia de pagamento no Mercado Pago. O horario so vira reserva de
@@ -6,10 +6,17 @@
 // "pendente" e ninguem mais consegue escolhe-lo. Se o pagamento nao chegar
 // a ser aprovado (ou o hold expirar), o proprio agendar.html libera o
 // horario de volta sozinho.
+//
+// Retomar a propria reserva: quem trava o horario recebe um holdToken secreto
+// (o navegador guarda). Se a pessoa sair e voltar dentro dos 15 min, manda o
+// token de novo e pode continuar no mesmo horario. Em slots/ (publico) fica so
+// o hash do token, que nao serve para retomar.
 
 const DB = 'https://mentorias-bruno-default-rtdb.firebaseio.com'
 const SITE_URL = 'https://mentoria.obrunoferracini.com.br'
 const HOLD_MINUTES = 15
+const crypto = require('crypto')
+const hashToken = t => crypto.createHash('sha256').update(String(t)).digest('hex')
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -37,7 +44,11 @@ module.exports = async (req, res) => {
   // Confere se o horario ainda esta livre (nao confia no que o navegador mandou)
   const slotRes = await fetch(`${DB}/slots/${slotId}.json`)
   const slot = await slotRes.json()
-  if (!slot || slot.disponivel !== true) {
+  const holdToken = String(req.body?.holdToken || '')
+  const retomando = !!slot && slot.disponivel !== true && slot.pendente === true &&
+    !slot.mpPaymentId && slot.holdExpira > Date.now() &&
+    !!holdToken && !!slot.holdHash && hashToken(holdToken) === slot.holdHash
+  if (!slot || (slot.disponivel !== true && !retomando)) {
     return res.status(409).json({ error: 'Esse horário acabou de ser reservado por outra pessoa. Escolha outro.' })
   }
 
@@ -59,12 +70,13 @@ module.exports = async (req, res) => {
   // Trava o horario (hold temporario) antes de mandar pro pagamento, pra
   // ninguem mais conseguir escolher o mesmo enquanto essa pessoa paga.
   const holdExpira = Date.now() + HOLD_MINUTES * 60 * 1000
+  const novoToken = crypto.randomBytes(18).toString('hex')
   await fetch(`${DB}/slots/${slotId}.json`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       disponivel: false, pendente: true,
-      holdExpira, agendadoEm: null, mpPaymentId: null,
+      holdExpira, holdHash: hashToken(novoToken), agendadoEm: null, mpPaymentId: null,
     }),
   })
   // Nome e WhatsApp ficam em clientes/ -- leitura so do admin, slots/ e publico.
@@ -105,13 +117,13 @@ module.exports = async (req, res) => {
     if (!prefRes.ok || !pref.init_point) {
       throw new Error(pref?.message || 'Falha ao criar preferência de pagamento')
     }
-    return res.status(200).json({ url: pref.init_point })
+    return res.status(200).json({ url: pref.init_point, holdToken: novoToken, holdExpira })
   } catch (e) {
     // Nao conseguiu gerar o pagamento -- libera o horario de volta
     await fetch(`${DB}/slots/${slotId}.json`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ disponivel: true, pendente: false, holdExpira: null }),
+      body: JSON.stringify({ disponivel: true, pendente: false, holdExpira: null, holdHash: null }),
     })
     await fetch(`${DB}/clientes/${slotId}.json`, { method: 'DELETE' })
     console.error('reservar:', e)

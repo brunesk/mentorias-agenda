@@ -43,7 +43,7 @@ module.exports = async (req, res) => {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        disponivel: false, pendente: false, holdExpira: null,
+        disponivel: false, pendente: false, holdExpira: null, holdHash: null,
         agendadoEm: Date.now(),
         mpPaymentId: String(pay.id),
       }),
@@ -73,7 +73,7 @@ module.exports = async (req, res) => {
       await fetch(`${DB}/slots/${slotId}.json`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ disponivel: true, pendente: false, holdExpira: null, mpPaymentId: null }),
+        body: JSON.stringify({ disponivel: true, pendente: false, holdExpira: null, holdHash: null, mpPaymentId: null }),
       })
       await fetch(`${DB}/clientes/${slotId}.json`, { method: 'DELETE' })
     }
