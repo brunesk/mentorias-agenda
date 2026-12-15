@@ -581,6 +581,9 @@
       <p class="barra-lbl">Verificando com o Mercado Pago…</p>
       <div class="barra"><i id="barra-progresso"></i></div>
     </div>
+    <p id="pendente-pagar" hidden>A aba do pagamento não abriu ou foi fechada?<br>
+      <a id="link-pagar" class="link-wa" href="#" target="_blank" rel="noopener">Abrir o pagamento de novo</a>
+    </p>
     <p>Demorando muito? Chame o Bruno no WhatsApp:<br>
       <a id="link-whatsapp" class="link-wa" href="https://wa.me/5513996273325" target="_blank" rel="noopener">Abrir conversa no WhatsApp</a>
     </p>
@@ -608,6 +611,7 @@
   let precoCardAtual = 0;
   let pollingInterval = null;
   let pollingTentativas = 0;
+  let pagandoEmOutraAba = false;
 
   const $ = id => document.getElementById(id);
   const brl = v => v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
@@ -686,7 +690,7 @@
           mostrarTela($('tela-erro'));
           return;
         }
-        if (pollingTentativas === 40) { // ~2 minutos
+        if (pollingTentativas === 40 && !pagandoEmOutraAba) { // ~2 minutos
           $('pendente-titulo').textContent = 'Ainda confirmando…';
           $('pendente-texto').textContent = 'Às vezes o Mercado Pago demora um pouco mais. Pode aguardar ou chamar o Bruno no WhatsApp.';
         }
@@ -940,6 +944,15 @@
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return mostrarErro('Escreva seu e-mail para receber a confirmação, por exemplo joao@gmail.com.', 'email');
     if (!slotSelecionado)                  return mostrarErro('Escolha um horário antes de pagar.');
 
+    // O Mercado Pago nao volta sozinho pro site depois do Pix. Por isso o
+    // pagamento abre numa aba nova e esta aba fica esperando a confirmacao.
+    // A aba e aberta ja no clique (senao o navegador bloqueia como pop-up).
+    let aba = null;
+    try {
+      aba = window.open('', '_blank');
+      if (aba) aba.document.write('<p style="font:16px sans-serif;padding:24px">Abrindo o pagamento no Mercado Pago…</p>');
+    } catch(e) {}
+
     const metodos = $('metodos');
     const btn = metodo === 'pix' ? $('btn-pix') : $('btn-card');
     metodos.classList.add('busy');
@@ -954,14 +967,33 @@
       const data = await r.json();
       if (!r.ok || !data.url) throw new Error(data.error || 'Não foi possível gerar o pagamento.');
       try { localStorage.setItem('mentoria_nome', nome); } catch(e) {}
-      window.location.href = data.url;
+      if (aba && !aba.closed) {
+        aba.location.href = data.url;
+        esperarPagamentoAqui(slotSelecionado.id, data.url);
+      } else {
+        window.location.href = data.url; // aba bloqueada: vai no mesmo lugar, como antes
+      }
     } catch(e) {
+      if (aba && !aba.closed) aba.close();
       metodos.classList.remove('busy');
       btn.classList.remove('escolhido');
       document.querySelectorAll('.metodo-desc').forEach(d => { d.textContent = d.dataset.desc; });
       mostrarErro(e.message || 'Erro ao preparar o pagamento. Tente novamente.');
       carregarSlots(); // outra pessoa pode ter pego esse horário nesse meio tempo
     }
+  }
+
+  function esperarPagamentoAqui(slotId, urlPagamento) {
+    pagandoEmOutraAba = true;
+    try { history.replaceState(null, '', `agendar.html?aguardando=1&slot=${encodeURIComponent(slotId)}`); } catch(e) {}
+    $('tela-agendamento').style.display = 'none';
+    $('pendente-titulo').textContent = 'Aguardando o seu pagamento…';
+    $('pendente-texto').textContent = 'O pagamento abriu numa aba nova do Mercado Pago. Pague por lá e volte para esta aba: ela confirma sozinha. Não feche esta página.';
+    $('link-pagar').href = urlPagamento;
+    $('pendente-pagar').hidden = false;
+    mostrarTela($('tela-pendente'));
+    window.scrollTo(0, 0);
+    aguardarConfirmacao(slotId);
   }
 
   function esc(s) {
